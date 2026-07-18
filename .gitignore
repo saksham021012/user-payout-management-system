@@ -1,0 +1,5 @@
+node_modules/
+.env
+docs/BUILD_PLAN.md
+docs/DESIGN.md
+docs/SDE Intern Assignment.pdf
