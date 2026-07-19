@@ -5,10 +5,12 @@ export class WithdrawalRepository {
     this.db = db;
   }
 
-  // Creates a new withdrawal, starting in "requested" (the column default).
-  async insert({ userId, amount }) {
+  // Creates a new withdrawal. Defaults to "requested" (the column default)
+  // if no status is given, but callers that debit the ledger immediately
+  // pass "processing" since the request is already in flight by then.
+  async insert({ userId, amount, status }) {
     return this.db.withdrawals.create({
-      data: { user_id: userId, amount },
+      data: { user_id: userId, amount, ...(status && { status }) },
     });
   }
 
