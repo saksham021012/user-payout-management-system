@@ -471,3 +471,13 @@ concurrency (`Promise.all`/`Promise.allSettled` racing two transactions
 against the same row), and the edge cases in [Section 7](#7-edge-cases--failure-scenarios). `npm test` runs the full
 suite; `npm run demo` runs the worked example standalone against a live
 DB for a single-command grading path.
+
+**Known flake:** `node:test` runs files concurrently by default, and
+`advancePayoutJob.run()` sweeps every pending sale in the table (real
+production behavior, not test-scoped). Its first test seeds 3 sales and
+asserts its own `report.paid >= 3`, but if another concurrently-running
+test file calls `run()` at the same moment, whichever call wins the row
+lock on a sale credits it to *that* call's report — so this test's count
+can occasionally come in under 3. The sale is still paid exactly once
+either way; it's a test-isolation artifact of running two independent
+sweeps concurrently, not a correctness bug.
