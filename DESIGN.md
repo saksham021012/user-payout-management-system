@@ -216,6 +216,54 @@ service. Routes never touch Prisma directly; services never write raw SQL
 (repositories are the only place that does, and only for the two things
 Prisma's query builder can't express — `SELECT ... FOR UPDATE` row locks).
 
+```
+   HTTP request                    scheduled / manual trigger
+        │                                     │
+        ▼                                     ▼
+  ┌───────────┐                       ┌───────────────┐
+  │  routes/   │                       │    jobs/       │
+  │ (Express)  │                       │ AdvancePayout  │
+  │            │                       │     Job        │
+  └─────┬──────┘                       └───────┬────────┘
+        │  parse request,                      │
+        │  call a service                      │
+        ▼                                       ▼
+  ┌──────────────────────────────────────────────┐
+  │  services/                                     │
+  │  SaleService · ReconciliationService ·          │
+  │  WithdrawalService                               │
+  └───────┬─────────────────────┬────────────────────┘
+          │                     │
+          ▼                     ▼
+  ┌───────────────────┐  ┌────────────────────┐
+  │  strategies/        │  │  gateway/            │
+  │  Approved/Rejected   │  │  FakeGatewayClient   │
+  │  PayoutStrategy       │  │  (PaymentGateway     │
+  │  (picked by outcome)   │  │   Client contract)   │
+  └───────────────────────┘  └──────────────────────┘
+          │
+          │  every balance write goes through LedgerService
+          │  (services/ledgerService.js) — the only writer of
+          │  ledger_entries / wallets.balance
+          ▼
+  ┌────────────────────┐
+  │  repositories/       │   the only layer that speaks
+  │  one class per table  │   Prisma/SQL — SELECT ... FOR
+  │                         │   UPDATE row locks live here too
+  └───────────┬────────────┘
+              │
+              ▼
+      ┌───────────────┐
+      │  PostgreSQL     │
+      │  (Supabase)      │
+      └─────────────────┘
+```
+
+Every arrow is one-directional and skips no layer — a route never reaches
+past its service into a repository, and a service never writes raw SQL
+itself, even for the one-off `FOR UPDATE` queries (those still go through
+a repository method).
+
 ## 5. API
 
 ### `POST /sales`
