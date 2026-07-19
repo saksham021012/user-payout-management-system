@@ -1,4 +1,4 @@
-# Faym — User Payout Management System
+User Payout Management System
 
 Advance payouts, reconciliation, a ledger-backed balance, withdrawals, and
 failed-payout recovery for affiliate sales. Node.js/Express + PostgreSQL
