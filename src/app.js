@@ -3,6 +3,7 @@ import { salesRouter } from "./routes/sales.js";
 import { jobsRouter } from "./routes/jobs.js";
 import { withdrawalsRouter } from "./routes/withdrawals.js";
 import { webhooksRouter } from "./routes/webhooks.js";
+import { usersRouter } from "./routes/users.js";
 
 export const app = express();
 
@@ -12,6 +13,7 @@ app.use("/sales", salesRouter);
 app.use("/jobs", jobsRouter);
 app.use("/withdrawals", withdrawalsRouter);
 app.use("/webhooks", webhooksRouter);
+app.use("/users", usersRouter);
 
 // centralized error handling: routes throw typed errors (see util/errors.js
 // — each carries its own statusCode) and call next(err); this is the one
