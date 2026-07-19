@@ -42,15 +42,27 @@ export class AdvancePayoutJob {
   // advance, and two concurrent sweeps can't both credit the same sale —
   // the second transaction's postAdvance call finds the ledger entry
   // already inserted and returns null.
+  //
+  // Also guards against racing a concurrent reconciliation: `sale` here
+  // was read outside any lock (by run()'s initial query), so by the time
+  // this transaction runs, the sale may already have been reconciled —
+  // re-locks and re-checks status before paying, so whichever transaction
+  // (this one or ReconciliationService's) gets the row lock first decides
+  // the outcome, and the loser sees the up-to-date status and backs off.
   async _payOne(sale) {
-    const advance = new Prisma.Decimal(sale.earning).times(ADVANCE_RATE).toDecimalPlaces(2);
-
     return prisma.$transaction(async (tx) => {
-      const entry = await ledgerService.postAdvance(tx, sale, advance);
+      const sales = new SaleRepository(tx);
+      const current = await sales.findByIdForUpdate(sale.id);
+      if (!current || current.status !== "pending") {
+        return false;
+      }
+
+      const advance = new Prisma.Decimal(current.earning).times(ADVANCE_RATE).toDecimalPlaces(2);
+      const entry = await ledgerService.postAdvance(tx, current, advance);
       if (!entry) {
         return false;
       }
-      await new SaleRepository(tx).updateAdvanceAmount(sale.id, advance);
+      await sales.updateAdvanceAmount(current.id, advance);
       return true;
     });
   }

@@ -65,6 +65,43 @@ export class WithdrawalService {
     await this.gateway.initiate(withdrawal);
     return withdrawal;
   }
+
+  // Called from the gateway callback route once the processor reports how
+  // a withdrawal actually resolved. "completed" just finalizes the status
+  // — the debit already happened at request time and stays. The three
+  // failure outcomes credit the debited amount back, since the user never
+  // actually got paid. Deliberately does not touch
+  // wallets.last_withdrawal_requested_at: the 24h rule limits withdrawal
+  // *requests*, not successful ones, so a reversal doesn't reset the
+  // clock — the user can request again once 24h have passed since the
+  // original request, with the credited-back balance available to them.
+  async handleGatewayCallback(withdrawalId, outcome) {
+    const REVERSAL_OUTCOMES = ["failed", "cancelled", "rejected"];
+    if (outcome !== "completed" && !REVERSAL_OUTCOMES.includes(outcome)) {
+      throw new ValidationError('outcome must be "completed", "failed", "cancelled", or "rejected"');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const withdrawals = new WithdrawalRepository(tx);
+      const withdrawal = await withdrawals.findById(withdrawalId);
+      if (!withdrawal) {
+        // A webhook for a withdrawal we don't know about is an anomaly
+        // worth investigating, but not a reason to blow up the request —
+        // log it, no-op, and let the caller decide how to respond.
+        console.warn(`gateway callback for unknown withdrawal ${withdrawalId}, ignoring`);
+        return null;
+      }
+
+      await withdrawals.updateStatus(withdrawalId, outcome);
+      if (REVERSAL_OUTCOMES.includes(outcome)) {
+        // Idempotent per withdrawal (unique index on (withdrawal_id,
+        // type)) — a retried webhook for the same outcome credits the
+        // user back only once.
+        await ledgerService.postWithdrawalReversal(tx, withdrawal);
+      }
+      return withdrawal;
+    });
+  }
 }
 
 // stateless (beyond the injected gateway) — safe to share one instance
