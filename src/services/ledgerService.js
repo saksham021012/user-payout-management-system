@@ -5,7 +5,7 @@ import { WalletRepository } from "../repositories/walletRepository.js";
 // The only service allowed to write ledger_entries rows or touch
 // wallets.balance. Every other service (reconciliation, the advance job,
 // withdrawals) asks this one to move money on its behalf — that's what
-// keeps balance-affecting logic in exactly one place (DESIGN.md §5.3).
+// keeps balance-affecting logic in exactly one place.
 export class LedgerService {
   // Records a sale's 10% advance payout. Idempotent per sale: if this
   // sale already has an ADVANCE entry, this is a no-op and returns null.

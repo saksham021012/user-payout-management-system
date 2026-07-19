@@ -5,7 +5,7 @@ import { SaleRepository } from "../repositories/saleRepository.js";
 import { ValidationError } from "../util/errors.js";
 
 // Ingests sales (F-1). The only entry point that creates a sale — always
-// starts it in "pending," per DESIGN.md's state machine.
+// starts it in "pending."
 export class SaleService {
   // Creates a sale from the reference-data shape { userId, brand, earning }.
   // userId/brand are natural-key strings ("john_doe", "brand_1"); the
